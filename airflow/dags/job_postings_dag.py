@@ -33,6 +33,7 @@ from airflow.models import Variable  # UI‑editable variable for dev/prod selec
 from cosmos import (
     DbtTaskGroup,
     ExecutionConfig,
+    InvocationMode,
     LoadMode,
     ProfileConfig,
     ProjectConfig,
@@ -136,17 +137,25 @@ def job_postings_databricks_pipeline():
         group_id="dbt_analytics",
         project_config=ProjectConfig(
             dbt_project_path=DBT_PROJECT_PATH,
+            # `airflow-init` already runs `dbt deps`; don't repeat it per task/parse
+            install_dbt_deps=False,
         ),
         profile_config=profile_config,
         execution_config=ExecutionConfig(
             dbt_executable_path=DBT_EXECUTABLE_PATH,
         ),
         render_config=RenderConfig(
-            # Parse YAML/SQL files directly (<1s) without spawning a heavy `dbt ls` subprocess
-            load_method=LoadMode.CUSTOM,
-            # Run a model's schema/data tests immediately after the model finishes!
-            # If a staging test fails, downstream marts won't run on bad data.
+            # Let dbt itself list the project. Cosmos' own parser (LoadMode.CUSTOM)
+            # ignores `data_tests:` and YAML snapshots, so neither was scheduled.
+            load_method=LoadMode.DBT_LS,
+            # dbt lives in its own virtualenv, so call it as a subprocess
+            invocation_mode=InvocationMode.SUBPROCESS,
+            dbt_executable_path=DBT_EXECUTABLE_PATH,
+            # Run a model's tests right after the model: a failure stops downstream models.
             test_behavior=TestBehavior.AFTER_EACH,
+            # `relationships` tests need both tables built, so they run as their own
+            # tasks once all their parents are done.
+            should_detach_multiple_parents_tests=True,
             emit_datasets=False,
         ),
     )

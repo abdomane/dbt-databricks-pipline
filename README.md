@@ -69,7 +69,7 @@ In addition to native Databricks Workflows, this repository includes a container
 
 ![Airflow + Astronomer Cosmos DAG](img/DAG.png)
 
-- **Task-Level dbt Lineage (`DbtTaskGroup`)**: Instead of running `dbt build` as a single black-box step, Cosmos parses [`analytics/`](analytics/) and renders every seed, staging view, SCD2 snapshot, intermediate view, and mart table into individual Airflow tasks with `TestBehavior.AFTER_EACH` circuit-breaking.
+- **Task-Level dbt Lineage (`DbtTaskGroup`)**: Instead of running `dbt build` as a single black-box step, Cosmos lists [`analytics/`](analytics/) with `dbt ls` (`LoadMode.DBT_LS`) and renders every seed, model, SCD2 snapshot, and test into individual Airflow tasks. With `TestBehavior.AFTER_EACH`, a failing test stops the models downstream of it; `relationships` tests that span two tables run as their own tasks once both are built.
 - **Zero-Secret Profile Mapping (`DatabricksTokenProfileMapping`)**: Dynamically generates a temporary `profiles.yml` at runtime from Airflow's `databricks_default` connection (`AIRFLOW_CONN_DATABRICKS_DEFAULT`).
 - **Isolated dbt Virtualenv**: [`airflow/Dockerfile`](airflow/Dockerfile) installs `dbt-databricks` into `/opt/airflow/dbt_venv` to prevent dependency conflicts between Airflow and dbt.
 
